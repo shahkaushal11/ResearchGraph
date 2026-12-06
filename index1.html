@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResearchGraph</title>
+<meta name="description" content="A visual research workspace where an evolving team of AI agents organizes sources, runs experiments and remembers failures. Online demo.">
+<meta property="og:title" content="ResearchGraph">
+<meta property="og:description" content="Visual research workspace with an agent team that you control. Online demo.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FFD700'/%3E%3Crect x='1' y='1' width='30' height='30' fill='none' stroke='%23111' stroke-width='2'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='800' font-size='20' text-anchor='middle' fill='%23111'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Space+Grotesk:wght@700&display=swap">
+<style>
+/* Layout concept: a one-screen workbench. Sources on the left, a pannable canvas in the middle, agent controls on the right. */
+:root{
+  --fg:#111; --line:#111; --bg:#fff; --panel:#fff; --canvas:#fffbe0; --dot:#e6d98a; --muted:#555B6E; --edge:#333;
+  --agent-edge:#7C3AED; --btn:#fff; --btn-h:#FFF3B0; --solid:#111; --solid-fg:#FFD700; --yel:#FFD700; --yel-l:#FFF3B0;
+  --danger:#d00; --sel:#FF1A1A; --pend:#FFF3B0; --fail:#ffe3e3; --inp:#fff; --code-bg:#111; --code-fg:#e8e8e8;
+  --shadow:#111; --banner:#111; --banner-fg:#FFD700; --overlay:rgba(17,17,17,.55);
+  --font-ui:Inter,Arial,Helvetica,sans-serif; --font-brand:"Space Grotesk",Inter,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --fg:#f1eedc; --line:#cfcab0; --bg:#14130e; --panel:#1c1b14; --canvas:#17160f; --dot:#2e2c1b; --muted:#a8a58f; --edge:#a9a48a;
+  --agent-edge:#a78bfa; --btn:#24231a; --btn-h:#3b3715; --solid:#FFD700; --solid-fg:#111; --danger:#ff7b7b; --pend:#3a3410;
+  --fail:#3d1a1a; --inp:#14130e; --code-bg:#0b0b08; --shadow:rgba(207,202,176,.35); --banner:#FFD700; --banner-fg:#111;
+  --overlay:rgba(0,0,0,.7); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --fg:#f1eedc; --line:#cfcab0; --bg:#14130e; --panel:#1c1b14; --canvas:#17160f; --dot:#2e2c1b; --muted:#a8a58f; --edge:#a9a48a;
+  --agent-edge:#a78bfa; --btn:#24231a; --btn-h:#3b3715; --solid:#FFD700; --solid-fg:#111; --danger:#ff7b7b; --pend:#3a3410;
+  --fail:#3d1a1a; --inp:#14130e; --code-bg:#0b0b08; --shadow:rgba(207,202,176,.35); --banner:#FFD700; --banner-fg:#111;
+  --overlay:rgba(0,0,0,.7); color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font-family:var(--font-ui);color:var(--fg);background:var(--bg);display:flex;flex-direction:column}
+#demoBanner{background:var(--banner);color:var(--banner-fg);font-size:12px;line-height:1.4;padding:6px 12px;font-weight:600}
+#demoBanner b{font-weight:800}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#FFD700;color:#111;border-bottom:3px solid #111;flex-wrap:wrap}
+.brand{font-family:var(--font-brand);font-weight:700;font-size:21px;letter-spacing:.3px;margin-right:6px}
+.brand span{background:#111;color:#FFD700;padding:1px 6px;margin-left:2px}
+button,select,input,textarea{font:inherit;font-size:13px}
+button{border:2px solid var(--line);background:var(--btn);color:var(--fg);padding:5px 10px;cursor:pointer;box-shadow:2px 2px 0 var(--shadow);font-weight:600}
+button:hover{background:var(--btn-h)} button:active{box-shadow:none;transform:translate(2px,2px)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
+button.primary{background:var(--solid);color:var(--solid-fg)} button.danger{color:var(--danger)}
+button.ok{background:#22C55E;color:#04210f;border-color:var(--line)} button.no{background:#FF1A1A;color:#fff}
+input,select,textarea{border:2px solid var(--line);padding:5px 7px;background:var(--inp);color:var(--fg);width:100%}
+header button,header input,header select{background:#fff;color:#111;border-color:#111;box-shadow:2px 2px 0 #111}
+header button:hover{background:#FFF3B0}
+header input,header select{width:auto}
+#search{min-width:200px;flex:1;max-width:340px}
+.seg{display:flex} .seg button{box-shadow:none;margin-left:-2px} header .seg button.on{background:#111;color:#FFD700}
+main{display:flex;flex:1;min-height:0}
+aside{padding:10px;overflow:auto;background:var(--panel)}
+#left{width:236px;border-right:3px solid var(--line);display:flex;flex-direction:column;gap:6px;flex:none}
+#left summary{display:none}
+#leftBody{display:flex;flex-direction:column;gap:6px}
+#right{width:390px;border-left:3px solid var(--line);padding:0;display:flex;flex-direction:column;flex:none}
+h3{margin:10px 0 2px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.hint{font-size:11px;color:var(--muted);margin:0}
+#stage{flex:1;min-width:0;position:relative;background:var(--canvas);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px;overflow:hidden}
+#cv{width:100%;height:100%;cursor:grab;touch-action:none} #cv.panning{cursor:grabbing}
+.node{cursor:pointer} .node rect{stroke:var(--line);stroke-width:2} .node.sel rect{stroke-width:4;stroke:var(--sel)}
+.node.dim{opacity:.18} .node text{pointer-events:none;font-family:var(--font-ui)}
+.node .tag{font-size:10px;font-weight:700;letter-spacing:1px;opacity:.8}
+.node .ttl{font-size:12.5px;font-weight:700}
+.edge{fill:none;stroke:var(--edge);stroke-width:1.8} .edge.suggested{stroke:#F28C00;stroke-dasharray:6 5;stroke-width:2.2}
+.edge.agent{stroke:var(--agent-edge)} .edge.dim{opacity:.12}
+.elabel{font-size:10px;fill:var(--muted);paint-order:stroke;stroke:var(--canvas);stroke-width:3px}
+.sugg{cursor:pointer} .sugg circle{fill:var(--panel);stroke:var(--line);stroke-width:2} .sugg text{font-size:12px;font-weight:800;fill:var(--fg)}
+#listView{position:absolute;inset:0;overflow:auto;background:var(--panel);padding:12px}
+table{border-collapse:collapse;width:100%} th{background:var(--solid);color:var(--solid-fg);text-align:left;padding:6px 8px;font-size:12px}
+td{border:1px solid var(--line);padding:6px 8px;font-size:13px;vertical-align:top} tr.row{cursor:pointer} tr.row:hover td{background:var(--btn-h)}
+#focusBar{position:absolute;top:10px;left:10px;background:var(--panel);border:2px solid var(--line);padding:6px 8px;box-shadow:3px 3px 0 var(--shadow);font-size:13px;z-index:2}
+#toast{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:var(--solid);color:var(--solid-fg);padding:8px 14px;font-weight:700;z-index:5;max-width:90%;text-align:center}
+.tabs{display:flex;border-bottom:3px solid var(--line)} .tabs button{flex:1;border:none;border-right:2px solid var(--line);box-shadow:none;background:var(--panel);color:var(--fg)}
+.tabs button.on{background:var(--solid);color:var(--solid-fg)} .badge{background:#FF1A1A;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:3px}
+#panel{padding:10px;overflow:auto;flex:1}
+.card{border:2px solid var(--line);box-shadow:3px 3px 0 var(--shadow);padding:8px;margin:0 3px 12px 0;background:var(--panel)}
+.card.pending{background:var(--pend);border-color:#FF1A1A} .card.failed{background:var(--fail)} .card.rejected{opacity:.6}
+.agent{display:inline-block;font-size:10px;font-weight:800;letter-spacing:1px;padding:1px 6px;border:2px solid var(--line);margin-right:6px;background:#FFD700;color:#111}
+.agent.Runner{background:#BFE9FB}.agent.Debugger{background:#FFD9D9}.agent.Setup{background:#E4D6FB}.agent.Comparer{background:#C9F3D9}.agent.Reader{background:#FFE680}.agent.Controller{background:#ddd}
+.time{font-size:10px;color:var(--muted);float:right}
+.mono{font-family:Consolas,Menlo,monospace;font-size:11px;white-space:pre-wrap;background:var(--code-bg);color:var(--code-fg);padding:8px;max-height:230px;overflow:auto;margin:6px 0}
+details summary{cursor:pointer;font-size:12px;font-weight:700;margin-top:6px}
+.row2{display:flex;gap:6px;margin-top:6px} .row2>*{flex:1;min-width:0}
+label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-top:6px;letter-spacing:.5px}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--fg);font-weight:600;font-size:12px}
+label.chk input{width:auto}
+.kv{font-size:12px;white-space:pre-wrap}
+.pill{display:inline-block;padding:1px 7px;border:2px solid var(--line);font-size:10px;font-weight:800;letter-spacing:1px;margin-right:4px;color:#111}
+.bar{height:10px;border:2px solid var(--line);background:var(--panel);margin-top:4px} .bar>i{display:block;height:100%;background:#22C55E}
+.empty{color:var(--muted);font-size:13px;padding:8px;line-height:1.5}
+#legend div{display:flex;align-items:center;gap:6px;font-size:12px;margin:2px 0} #legend i{width:14px;height:14px;border:2px solid var(--line);display:inline-block}
+#modal{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+#modal .box{background:var(--panel);border:3px solid var(--line);box-shadow:5px 5px 0 var(--shadow);padding:14px;width:min(640px,100%);max-height:90%;display:flex;flex-direction:column;gap:10px}
+#modal h4{margin:0;font-size:16px;font-family:var(--font-brand)}
+#modal textarea{height:300px;font-family:Consolas,Menlo,monospace;font-size:12px}
+#modal .btns{display:flex;gap:8px;justify-content:flex-end}
+@media (prefers-reduced-motion: no-preference){button{transition:background .12s}}
+@media(max-width:1000px){#right{width:330px}}
+@media(max-width:760px){
+  body{height:auto;min-height:100%}
+  main{flex-direction:column;flex:none}
+  #left{width:100%;border-right:none;border-bottom:3px solid var(--line)}
+  #left summary{display:block;font-weight:800;font-size:13px;margin:0;cursor:pointer}
+  #stage{height:62vh;flex:none}
+  #right{width:100%;border-left:none;border-top:3px solid var(--line)}
+  #panel{max-height:none}
+  #search{min-width:0;max-width:none;width:100%;flex-basis:100%}
+}
+</style>
+</head>
+<body>
+<div id="demoBanner"><b>Online demo.</b> Everything runs in your browser. Experiment results are replayed from real scikit-learn runs of the same code, so run settings are limited to the options listed. The full version runs on your own computer and executes new code.</div>
+<header>
+  <div class="brand">Research<span>Graph</span></div>
+  <select id="wsSelect" title="Workspace" aria-label="Workspace"></select>
+  <button id="btnNewWs" title="New workspace">+ Workspace</button>
+  <input id="search" type="search" placeholder="Search pages, notes, tags, topics..." aria-label="Search">
+  <div class="seg" id="views">
+    <button data-v="graph" class="on">Graph</button>
+    <button data-v="focus">Focus</button>
+    <button data-v="list">List</button>
+  </div>
+  <button id="btnExport" title="Show links, notes and relationships as a document you can copy">Export .md</button>
+</header>
+
+<main>
+  <aside id="left">
+    <details id="leftDet" open>
+      <summary>Sources and organize</summary>
+      <div id="leftBody">
+        <h3>Add a source</h3>
+        <select id="nType" aria-label="Source type">
+          <option value="paper">Paper</option>
+          <option value="page">Web page</option>
+          <option value="dataset">Dataset</option>
+          <option value="code">Code</option>
+          <option value="note">Note</option>
+        </select>
+        <input id="nTitle" placeholder="Title" aria-label="Title">
+        <input id="nUrl" placeholder="Link (optional)" aria-label="Link">
+        <textarea id="nContent" rows="4" placeholder="Abstract or description (used for grouping)" aria-label="Description"></textarea>
+        <button id="btnAdd" class="primary">Add node</button>
+
+        <h3>Organize</h3>
+        <button id="btnCluster" class="primary">Auto-organize into topics</button>
+        <p class="hint">Dashed lines are suggestions. Accept or reject each one.</p>
+        <button id="btnDemo">Load demo sources</button>
+        <button id="btnReset" class="danger">Reset workspace</button>
+
+        <h3>Legend</h3>
+        <div id="legend"></div>
+      </div>
+    </details>
+  </aside>
+
+  <section id="stage">
+    <svg id="cv" role="img" aria-label="Research canvas"><g id="world"></g></svg>
+    <div id="listView" hidden></div>
+    <div id="focusBar" hidden></div>
+    <div id="toast" hidden></div>
+  </section>
+
+  <aside id="right">
+    <div class="tabs" id="tabs">
+      <button data-t="node" class="on">Details</button>
+      <button data-t="agents">Agents <span id="pendBadge" class="badge" hidden>0</span></button>
+      <button data-t="memory">Memory</button>
+      <button data-t="scores">Scores</button>
+    </div>
+    <div id="panel"></div>
+  </aside>
+</main>
+<div id="modal" hidden></div>
+
+<script>
+/* =====================================================================
+   In-browser backend. Same logic as the Python version (core.py), with
+   the experiment step replaced by a lookup of real, precomputed runs.
+   ===================================================================== */
+const GRID = {"0.01|0.2|0": {"accuracy": 0.9528, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.2, "seed": 0}, "0.01|0.2|1": {"accuracy": 0.9583, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.2, "seed": 1}, "0.01|0.2|42": {"accuracy": 0.9444, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.2, "seed": 42}, "0.01|0.25|0": {"accuracy": 0.9511, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.25, "seed": 0}, "0.01|0.25|1": {"accuracy": 0.9578, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.25, "seed": 1}, "0.01|0.25|42": {"accuracy": 0.9422, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.25, "seed": 42}, "0.01|0.3|0": {"accuracy": 0.9519, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.3, "seed": 0}, "0.01|0.3|1": {"accuracy": 0.95, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.3, "seed": 1}, "0.01|0.3|42": {"accuracy": 0.9426, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.01, "test_size": 0.3, "seed": 42}, "0.1|0.2|0": {"accuracy": 0.9667, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.2, "seed": 0}, "0.1|0.2|1": {"accuracy": 0.9667, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.2, "seed": 1}, "0.1|0.2|42": {"accuracy": 0.9667, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.2, "seed": 42}, "0.1|0.25|0": {"accuracy": 0.9711, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.25, "seed": 0}, "0.1|0.25|1": {"accuracy": 0.9644, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.25, "seed": 1}, "0.1|0.25|42": {"accuracy": 0.9711, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.25, "seed": 42}, "0.1|0.3|0": {"accuracy": 0.9722, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.3, "seed": 0}, "0.1|0.3|1": {"accuracy": 0.9611, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.3, "seed": 1}, "0.1|0.3|42": {"accuracy": 0.9704, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 0.1, "test_size": 0.3, "seed": 42}, "1|0.2|0": {"accuracy": 0.9667, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.2, "seed": 0}, "1|0.2|1": {"accuracy": 0.9639, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.2, "seed": 1}, "1|0.2|42": {"accuracy": 0.9722, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.2, "seed": 42}, "1|0.25|0": {"accuracy": 0.9689, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.25, "seed": 0}, "1|0.25|1": {"accuracy": 0.9689, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.25, "seed": 1}, "1|0.25|42": {"accuracy": 0.9778, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.25, "seed": 42}, "1|0.3|0": {"accuracy": 0.9722, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.3, "seed": 0}, "1|0.3|1": {"accuracy": 0.9667, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.3, "seed": 1}, "1|0.3|42": {"accuracy": 0.9815, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 1, "test_size": 0.3, "seed": 42}, "10|0.2|0": {"accuracy": 0.9583, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.2, "seed": 0}, "10|0.2|1": {"accuracy": 0.9528, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.2, "seed": 1}, "10|0.2|42": {"accuracy": 0.9583, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.2, "seed": 42}, "10|0.25|0": {"accuracy": 0.9644, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.25, "seed": 0}, "10|0.25|1": {"accuracy": 0.9622, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.25, "seed": 1}, "10|0.25|42": {"accuracy": 0.9644, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.25, "seed": 42}, "10|0.3|0": {"accuracy": 0.963, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.3, "seed": 0}, "10|0.3|1": {"accuracy": 0.963, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.3, "seed": 1}, "10|0.3|42": {"accuracy": 0.9704, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 10, "test_size": 0.3, "seed": 42}, "100|0.2|0": {"accuracy": 0.9528, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.2, "seed": 0}, "100|0.2|1": {"accuracy": 0.9528, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.2, "seed": 1}, "100|0.2|42": {"accuracy": 0.9639, "n_train": 1437, "n_test": 360, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.2, "seed": 42}, "100|0.25|0": {"accuracy": 0.9578, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.25, "seed": 0}, "100|0.25|1": {"accuracy": 0.9644, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.25, "seed": 1}, "100|0.25|42": {"accuracy": 0.9689, "n_train": 1347, "n_test": 450, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.25, "seed": 42}, "100|0.3|0": {"accuracy": 0.963, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.3, "seed": 0}, "100|0.3|1": {"accuracy": 0.963, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.3, "seed": 1}, "100|0.3|42": {"accuracy": 0.9667, "n_train": 1257, "n_test": 540, "samples": 1797, "features": 64, "model": "LogisticRegression", "C": 100, "test_size": 0.3, "seed": 42}};
+const FAIL_STDERR = "Traceback (most recent call last):\n  File \"experiment.py\", line 2, in <module>\n    import mnist_loader_legacy  # demo helper that is NOT installed on purpose\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'mnist_loader_legacy'\n";
+const OPT_C = [0.01, 0.1, 1, 10, 100], OPT_T = [0.2, 0.25, 0.3], OPT_S = [0, 1, 42];
+
+const DEFAULT_AGENTS = [
+  ["Controller", "Picks agents, creates specialists, checks memory"],
+  ["Reader", "Reads a source and writes a short summary"],
+  ["Setup", "Prepares the experiment code and environment"],
+  ["Runner", "Runs the experiment in the sandbox"],
+  ["Debugger", "Reads errors and proposes a fix"],
+  ["Comparer", "Compares results with the reported numbers"],
+];
+const DEMO = [
+  ["paper", "Handwritten digit recognition with logistic regression", "Trains a logistic regression classifier on images of handwritten digits and reports accuracy on a test set. Feature scaling and the regularization strength C affect accuracy."],
+  ["dataset", "Handwritten digits image dataset", "Small dataset of handwritten digit images, 8x8 pixels, ten classes, used to train and test digit classifiers."],
+  ["page", "Choosing the regularization strength for classifiers", "Explains how regularization strength C changes classifier accuracy and overfitting when training on image data."],
+  ["paper", "Automatic cheque processing in banks", "Describes how banks read the amount written on a cheque automatically, reducing manual clerk work and processing time."],
+  ["page", "Cost of manual cheque verification", "Bank clerks spend hours verifying cheque amounts by hand. Errors cause delays and customer complaints."],
+  ["note", "Meeting note with bank manager", "Manager wants cheque amounts read automatically with very few errors and wants a clerk to confirm doubtful cases."],
+  ["paper", "Why published experiments fail to reproduce", "Researchers often cannot reproduce published results because of missing dependencies, undocumented settings and different random seeds."],
+  ["page", "Recording random seeds and library versions", "Practical guide to record the random seed, library versions and data split so another researcher can reproduce an experiment."],
+  ["note", "Our reproducibility checklist", "Write down seed, dependencies and data split for every experiment so results can be reproduced later."],
+];
+const STOP = new Set(("a about above after again all also am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers him his how i if in into is it its itself just me more most my no nor not now of off on once only or other our out over own same she should so some such than that the their them then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your often many may").split(" "));
+
+const B = (() => {
+  const W = {}, list = [];
+  const now = () => Date.now() / 1000;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const round4 = (v) => Math.round(v * 1e4) / 1e4;
+  const signed = (v) => (v >= 0 ? "+" : "") + String(v);
+
+  function mkWs(id, name) {
+    list.push({ id, name });
+    W[id] = { nodes: [], edges: [], events: [], memory: [], agents: DEFAULT_AGENTS.map(([n, r]) => ({ name: n, role: r, runs: 0, wins: 0, spawned: 0 })), tasks: [], seq: { n: 0, e: 0, v: 0, m: 0, t: 0 } };
+  }
+  const D = (ws) => { if (!W[ws]) throw new Error("Workspace not found"); return W[ws]; };
+  const nodeOf = (ws, id) => D(ws).nodes.find((n) => n.id === id);
+
+  function addNode(ws, type, title, o = {}) {
+    const d = D(ws), n = d.nodes.length;
+    const node = { id: ++d.seq.n, ws, type, title, url: o.url || "", content: o.content || "", notes: o.notes || "", tags: o.tags || "",
+      x: o.x ?? 80 + (n % 4) * 260, y: o.y ?? 80 + Math.floor(n / 4) * 110, cluster: null, meta: o.meta || {}, created: now() };
+    d.nodes.push(node); return node.id;
+  }
+  function addEdge(ws, src, dst, label = "", status = "accepted", kind = "manual") {
+    const d = D(ws); const e = { id: ++d.seq.e, ws, src, dst, label, status, kind }; d.edges.push(e); return e.id;
+  }
+  function log(ws, task, agent, action, detail, status = "info", payload = {}) {
+    const d = D(ws); const ev = { id: ++d.seq.v, ws, task, agent, action, detail, status, payload, ts: now() }; d.events.push(ev); return ev.id;
+  }
+  function remember(ws, key, kind, detail, node_id = null) {
+    const d = D(ws); const m = { id: ++d.seq.m, ws, key, kind, detail, node_id, hits: 0, ts: now() }; d.memory.push(m); return m.id;
+  }
+  function bump(ws, agent, win) { const a = D(ws).agents.find((x) => x.name === agent); if (a) { a.runs++; if (win) a.wins++; } }
+  function lane(ws) {
+    const d = D(ws);
+    const base = d.nodes.filter((n) => ["paper", "page", "dataset", "code", "topic"].includes(n.type)).map((n) => n.x);
+    return [base.length ? Math.max(...base) + 300 : 80, 40 + d.tasks.length * 280];
+  }
+
+  /* ---------------- clustering: TF-IDF + k-means ---------------- */
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function terms(text) {
+    const toks = (text.toLowerCase().match(/\b\w\w+\b/g) || []).filter((w) => !STOP.has(w));
+    const out = toks.slice(); for (let i = 0; i < toks.length - 1; i++) out.push(toks[i] + " " + toks[i + 1]); return out;
+  }
+  function tfidf(docs) {
+    const n = docs.length, tfs = docs.map((t) => { const m = new Map(); terms(t).forEach((w) => m.set(w, (m.get(w) || 0) + 1)); return m; });
+    const df = new Map(); tfs.forEach((m) => m.forEach((_, w) => df.set(w, (df.get(w) || 0) + 1)));
+    const vocab = [...df.keys()].filter((w) => df.get(w) <= 0.9 * n).sort(), idx = new Map(vocab.map((w, i) => [w, i]));
+    const X = tfs.map((m) => {
+      const v = new Float64Array(vocab.length);
+      m.forEach((c, w) => { if (idx.has(w)) v[idx.get(w)] = c * (Math.log((1 + n) / (1 + df.get(w))) + 1); });
+      let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s) || 1; for (let i = 0; i < v.length; i++) v[i] /= s; return v;
+    });
+    return { X, vocab };
+  }
+  const dist2 = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return s; };
+  function kmeans(X, k) {
+    let best = null;
+    for (let r = 0; r < 10; r++) {
+      const rnd = mulberry(r * 7919 + 13), cent = [X[Math.floor(rnd() * X.length)].slice()];
+      while (cent.length < k) {
+        const dd = X.map((x) => Math.min(...cent.map((c) => dist2(x, c)))), tot = dd.reduce((a, b) => a + b, 0);
+        let t = rnd() * tot, pick = 0; for (let i = 0; i < dd.length; i++) { t -= dd[i]; if (t <= 0) { pick = i; break; } pick = i; }
+        cent.push(X[pick].slice());
+      }
+      let lab = new Array(X.length).fill(0);
+      for (let it = 0; it < 100; it++) {
+        const nl = X.map((x) => { let bi = 0, bd = Infinity; cent.forEach((c, i) => { const d = dist2(x, c); if (d < bd) { bd = d; bi = i; } }); return bi; });
+        const same = nl.every((v, i) => v === lab[i]); lab = nl;
+        cent.forEach((c, ci) => { const mem = X.filter((_, i) => lab[i] === ci); if (!mem.length) return; for (let j = 0; j < c.length; j++) c[j] = mem.reduce((s, x) => s + x[j], 0) / mem.length; });
+        if (same && it > 0) break;
+      }
+      const inertia = X.reduce((s, x, i) => s + dist2(x, cent[lab[i]]), 0);
+      if (!best || inertia < best.inertia) best = { inertia, lab, cent };
+    }
+    return best;
+  }
+  function cluster(ws) {
+    const d = D(ws);
+    const nodes = d.nodes.filter((n) => ["paper", "page", "dataset", "code", "note"].includes(n.type) && !n.meta.auto);
+    if (nodes.length < 3) return { error: "Add at least 3 sources before organizing." };
+    const oldTopics = d.nodes.filter((n) => n.type === "topic").map((n) => n.id);
+    d.edges = d.edges.filter((e) => e.status !== "suggested" && !oldTopics.includes(e.src) && !oldTopics.includes(e.dst));
+    d.nodes = d.nodes.filter((n) => !oldTopics.includes(n.id));
+    const { X, vocab } = tfidf(nodes.map((n) => `${n.title} ${n.title} ${n.content} ${n.tags}`));
+    let k = Math.max(2, Math.min(5, Math.round(nodes.length / 3))); k = Math.min(k, nodes.length - 1);
+    const km = kmeans(X, k), made = [];
+    for (let ci = 0; ci < k; ci++) {
+      const members = nodes.filter((_, i) => km.lab[i] === ci); if (!members.length) continue;
+      const order = [...km.cent[ci].keys()].sort((a, b) => km.cent[ci][b] - km.cent[ci][a]), words = [];
+      for (const t of order) { const w = vocab[t]; if (!words.some((x) => w.includes(x) || x.includes(w))) words.push(w); if (words.length === 3) break; }
+      const label = words.map((w) => w.replace(/\b\w/g, (c) => c.toUpperCase())).join(" · "), col = made.length;
+      const tid = addNode(ws, "topic", label, { content: `${members.length} related sources`, x: 60 + col * 330, y: 40, meta: { auto: true } });
+      members.forEach((m, j) => { m.cluster = tid; m.x = 60 + col * 330; m.y = 140 + j * 85; addEdge(ws, m.id, tid, "belongs to", "suggested", "cluster"); });
+      made.push({ topic: label, members: members.map((m) => m.title) });
+    }
+    log(ws, null, "Controller", "organize", `Grouped ${nodes.length} sources into ${made.length} topics. Suggested links are dashed: accept or reject each one.`);
+    return { topics: made };
+  }
+
+  /* ---------------- experiment code and "sandbox" ---------------- */
+  function buildCode(p, loader) {
+    const C = p.C, ts = p.test_size, seed = p.seed;
+    const load = loader === "legacy"
+      ? "import mnist_loader_legacy  # demo helper that is NOT installed on purpose\nX, y = mnist_loader_legacy.load()"
+      : "from sklearn.datasets import load_digits  # built in, works offline\nd = load_digits()\nX, y = d.data, d.target";
+    return `import json
+${load}
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=${ts}, random_state=${seed}, stratify=y)
+scaler = StandardScaler().fit(X_tr)
+model = LogisticRegression(C=${C}, max_iter=1000)
+model.fit(scaler.transform(X_tr), y_tr)
+acc = accuracy_score(y_te, model.predict(scaler.transform(X_te)))
+print(json.dumps({"accuracy": round(float(acc), 4), "n_train": int(len(X_tr)), "n_test": int(len(X_te)),
+                   "samples": int(len(X)), "features": int(X.shape[1]), "model": "LogisticRegression",
+                   "C": ${C}, "test_size": ${ts}, "seed": ${seed}}))
+`;
+  }
+  function sandbox(p) {
+    if (p.loader === "legacy") return { ok: false, stderr: FAIL_STDERR };
+    const r = GRID[`${p.params.C}|${p.params.test_size}|${p.params.seed}`];
+    return r ? { ok: true, metrics: { ...r } } : { ok: false, stderr: "ValueError: this online demo only has precomputed runs for the listed settings" };
+  }
+  function keywords(text, n = 5) {
+    const cnt = new Map();
+    (text.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !STOP.has(w)).forEach((w) => cnt.set(w, (cnt.get(w) || 0) + 1));
+    return [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map((e) => e[0]);
+  }
+
+  /* ---------------- the agent team ---------------- */
+  function startTask(ws, sourceId, raw, inject = true, auto = false) {
+    const d = D(ws), src = nodeOf(ws, sourceId);
+    if (!src) return { error: "Source not found" };
+    const rep = String(raw.reported ?? "").trim();
+    const params = { C: parseFloat(raw.C ?? 1), test_size: parseFloat(raw.test_size ?? 0.25), seed: parseInt(raw.seed ?? 42, 10), reported: rep !== "" ? parseFloat(rep) : null, inject: !!inject };
+    if (!GRID[`${params.C}|${params.test_size}|${params.seed}`]) return { error: "This online demo only has runs for the listed settings." };
+    const [ex, ey] = lane(ws);
+    const exp = addNode(ws, "experiment", `Experiment: digits, LogReg C=${params.C}, test=${params.test_size}, seed=${params.seed}`,
+      { content: "Reproduction run on the sklearn digits dataset.", x: ex, y: ey, meta: { params, source: sourceId, auto: true } });
+    addEdge(ws, sourceId, exp, "reproduced by", "accepted", "agent");
+    const task = ++d.seq.t; d.tasks.push({ id: task, ws, source: sourceId, experiment: exp, state: "running" });
+    log(ws, task, "Controller", "plan", `New task for '${src.title}'. Picked agents: Reader, Setup, Runner, Debugger (if needed), Comparer.`);
+
+    const sents = (src.content || src.title).trim().split(/(?<=[.!?])\s+/), kw = keywords(src.content + " " + src.title).join(", ");
+    const note = addNode(ws, "note", "Summary: " + src.title.slice(0, 40), { content: `${sents.slice(0, 2).join(" ")}\nKeywords: ${kw}`, x: ex, y: ey + 110, meta: { auto: true } });
+    addEdge(ws, sourceId, note, "summarized by Reader", "accepted", "agent");
+    log(ws, task, "Reader", "summarize", `Read the source. Keywords: ${kw}.`); bump(ws, "Reader", true);
+
+    const known = d.memory.filter((m) => m.kind === "failure" && m.key.startsWith("missing_module:") && d.memory.some((m2) => m2.kind === "fix" && m2.key === m.key));
+    let loader;
+    if (inject && known.length) {
+      const m = known[0]; m.hits++;
+      log(ws, task, "Setup", "memory_reuse", `Memory #${m.id}: ${m.detail} A fix is already known, so I skip the failing approach and start with the sklearn built-in dataset.`, "info", { memory: m.id });
+      loader = "sklearn"; bump(ws, "Setup", true);
+    } else {
+      loader = inject ? "legacy" : "sklearn";
+      log(ws, task, "Setup", "prepare", `Prepared experiment code ${loader === "legacy" ? "with a data helper that is not installed (deliberate demo error)." : "with the sklearn built-in dataset."}`);
+    }
+    log(ws, task, "Runner", "run_code", "Ready to run the experiment in the sandbox. Waiting for your approval.", "pending",
+      { code: buildCode(params, loader), loader, attempt: 1, exp, source: sourceId, params, lane: [ex, ey] });
+    if (auto) for (let i = 0; i < 6; i++) { const p = d.events.find((e) => e.task === task && e.status === "pending"); if (!p) break; approve(ws, p.id, true); }
+    return { task, experiment: exp };
+  }
+  function approve(ws, eventId, auto = false) {
+    const d = D(ws), ev = d.events.find((e) => e.id === eventId);
+    if (!ev || ev.status !== "pending") return { error: "That action is not waiting for approval." };
+    const p = ev.payload; ev.status = "done";
+    ev.detail = ev.detail.replace("Waiting for your approval.", "Approved" + (auto ? " (auto)." : " by the researcher."));
+    if (ev.action === "apply_fix") {
+      const [lx, ly] = p.lane;
+      const fix = addNode(ws, "fix", "Fix: use sklearn built-in dataset", { content: p.explain, x: lx + 520, y: ly, meta: { auto: true } });
+      addEdge(ws, p.failure, fix, "fixed by", "accepted", "agent");
+      remember(ws, p.key, "fix", p.explain, fix); p.fix_node = fix;
+      log(ws, ev.task, "Debugger", "fix_applied", "Fix approved and saved to memory.");
+    }
+    return run(ws, ev.task, p);
+  }
+  function run(ws, task, p) {
+    const d = D(ws), res = sandbox(p), exp = p.exp, src = p.source, [lx, ly] = p.lane;
+    if (res.ok) {
+      const m = res.metrics, rx = lx + (p.fix_node ? 780 : 260);
+      const rn = addNode(ws, "result", `Result: accuracy ${m.accuracy}`, { content: Object.entries(m).map(([k, v]) => `${k}: ${v}`).join("\n"), x: rx, y: ly, meta: { auto: true, metrics: m, params: p.params, source: src, experiment: exp } });
+      addEdge(ws, exp, rn, "produced", "accepted", "agent");
+      log(ws, task, "Runner", "result", `Run succeeded. Accuracy ${m.accuracy} on ${m.n_test} test samples.`, "done");
+      bump(ws, "Runner", true); if (p.fix_node) bump(ws, "Debugger", true);
+      remember(ws, `success:digits:C=${m.C}:ts=${m.test_size}:seed=${m.seed}`, "success", `accuracy ${m.accuracy}`, rn);
+      compare(ws, task, rn, m, p);
+      const t = d.tasks.find((x) => x.id === task); if (t) t.state = "finished";
+      return { ok: true, result: rn };
+    }
+    const m2 = /No module named '([^']+)'/.exec(res.stderr), kind = m2 ? "missing_module" : "error";
+    const detail = m2 ? m2[1] : (res.stderr.trim().split("\n").pop() || "unknown error");
+    const failure = addNode(ws, "failure", `Failed: ${detail.slice(0, 48)}`, { content: res.stderr.slice(-600), x: lx + 260, y: ly, meta: { auto: true, kind, detail } });
+    addEdge(ws, exp, failure, "attempt failed", "accepted", "agent");
+    log(ws, task, "Runner", "failed", `Run failed: ${detail}`, "failed", { stderr: res.stderr.slice(-600) });
+    bump(ws, "Runner", false);
+    const key = `${kind}:${detail}`;
+    remember(ws, key, "failure", `'${detail}' caused a ${kind.replace(/_/g, " ")} error.`, failure);
+    if (kind === "missing_module" && p.attempt === 1) {
+      if (!d.agents.some((a) => a.name === "Dependency Specialist")) {
+        d.agents.push({ name: "Dependency Specialist", role: "Created because a missing-module error happened", runs: 0, wins: 0, spawned: 1 });
+        log(ws, task, "Controller", "spawn_agent", "Created a new specialist: Dependency Specialist (a missing-module error needs special handling).");
+      }
+      const explain = `The module '${detail}' is not installed and cannot be downloaded offline. Replaced the data loader with sklearn's built-in load_digits (1,797 samples, 8x8 pixels).`;
+      log(ws, task, "Debugger", "apply_fix", `Proposed fix: ${explain} Waiting for your approval.`, "pending",
+        { code: buildCode(p.params, "sklearn"), loader: "sklearn", attempt: 2, exp, source: src, params: p.params, failure, key, explain, lane: p.lane });
+      const t = d.tasks.find((x) => x.id === task); if (t) t.state = "waiting";
+      return { ok: false, failure, next: "fix proposed" };
+    }
+    log(ws, task, "Debugger", "give_up", "I cannot fix this one automatically. Please edit the code or redirect.", "failed"); bump(ws, "Debugger", false);
+    const t = d.tasks.find((x) => x.id === task); if (t) t.state = "needs_human";
+    return { ok: false, failure, next: "needs human" };
+  }
+  function compare(ws, task, resultId, m, p) {
+    const d = D(ws), acc = m.accuracy, reported = p.params.reported, lines = [];
+    const prev = d.nodes.filter((n) => n.type === "result" && n.id !== resultId && n.meta.source === p.source).sort((a, b) => b.id - a.id);
+    if (reported !== null && reported !== undefined) {
+      lines.push(`Reported accuracy: ${reported}. Our run: ${acc}. Gap: ${signed(round4(acc - reported))}.`);
+      lines.push("Likely reasons the numbers differ (not proven, check each one):");
+      lines.push(`- Dataset: we used sklearn digits (${m.samples} samples, ${m.features} features), not the dataset used in the paper.`);
+      lines.push(`- Split: ${Math.round((1 - m.test_size) * 100)}/${Math.round(m.test_size * 100)} train/test with seed ${m.seed}.`);
+      lines.push(`- Model: ${m.model} with C=${m.C} and standard scaling, not the paper's model.`);
+    }
+    if (prev.length && prev[0].meta.metrics) {
+      const pm = prev[0].meta.metrics, changed = ["C", "test_size", "seed"].filter((k) => pm[k] !== m[k]);
+      lines.push(`Compared with the previous run (accuracy ${pm.accuracy}): change ${signed(round4(acc - pm.accuracy))}. Settings changed: ${changed.join(", ") || "none"}.`);
+    }
+    if (!lines.length) lines.push("No reported number was given, so there is nothing to compare with yet.");
+    log(ws, task, "Comparer", "compare", lines.length === 1 ? lines[0] : lines[0] + " (details on the canvas)", "done");
+    bump(ws, "Comparer", true);
+    if (lines.length > 1) {
+      const r = nodeOf(ws, resultId);
+      const nn = addNode(ws, "note", "Why results differ", { content: lines.join("\n"), x: r.x, y: r.y + 110, meta: { auto: true } });
+      addEdge(ws, resultId, nn, "explained by Comparer", "accepted", "agent");
+    }
+  }
+  function reject(ws, eventId, note = "") {
+    const d = D(ws), ev = d.events.find((e) => e.id === eventId);
+    if (!ev || ev.status !== "pending") return { error: "That action is not waiting for approval." };
+    ev.status = "rejected";
+    const t = d.tasks.find((x) => x.id === ev.task); if (t) t.state = "stopped";
+    log(ws, ev.task, "Controller", "stopped", "The researcher rejected this action." + (note ? ` Note: ${note}` : ""));
+    if (note) remember(ws, `redirect:${note.slice(0, 40)}`, "redirect", `Researcher said: ${note}`);
+    return { ok: true };
+  }
+
+  /* ---------------- export, demo, reset ---------------- */
+  function exportMarkdown(ws) {
+    const d = D(ws), byId = new Map(d.nodes.map((n) => [n.id, n])), acc = d.edges.filter((e) => e.status === "accepted");
+    const out = ["# ResearchGraph export", ""];
+    d.nodes.filter((n) => n.type === "topic").forEach((t) => {
+      out.push(`## Topic: ${t.title}`, "");
+      d.edges.filter((e) => e.dst === t.id && byId.has(e.src)).forEach((e) => {
+        const n = byId.get(e.src); out.push(`- **${n.title}** (${n.type})` + (n.url ? ` ${n.url}` : ""));
+        if (n.notes) out.push(`  - Notes: ${n.notes}`); if (n.tags) out.push(`  - Tags: ${n.tags}`);
+      });
+      out.push("");
+    });
+    const exps = d.nodes.filter((n) => n.type === "experiment");
+    if (exps.length) {
+      out.push("## Experiments", "");
+      exps.forEach((x) => {
+        out.push(`### ${x.title}`);
+        acc.filter((e) => e.src === x.id && byId.has(e.dst)).forEach((e) => { const c = byId.get(e.dst); out.push(`- ${c.type.toUpperCase()}: ${c.title}`); c.content.split("\n").slice(0, 6).forEach((l) => out.push(`    - ${l}`)); });
+        out.push("");
+      });
+    }
+    if (d.memory.length) { out.push("## Research memory", ""); d.memory.forEach((m) => out.push(`- [${m.kind}] ${m.detail} (reused ${m.hits}x)`)); out.push(""); }
+    out.push("## Relationships", "");
+    acc.forEach((e) => { if (byId.has(e.src) && byId.has(e.dst)) out.push(`- ${byId.get(e.src).title} --${e.label || "linked to"}--> ${byId.get(e.dst).title}`); });
+    return out.join("\n") + "\n";
+  }
+  function loadDemo(ws) {
+    const d = D(ws);
+    if (d.nodes.length) return { error: "This workspace is not empty. Use Reset first or create a new workspace." };
+    DEMO.forEach(([t, title, c]) => addNode(ws, t, title, { content: c }));
+    log(ws, null, "Controller", "demo", "Loaded 9 demo sources. Click 'Auto-organize' to cluster them.");
+    return { ok: true };
+  }
+  function reset(ws) {
+    const d = D(ws); d.nodes = []; d.edges = []; d.events = []; d.memory = []; d.tasks = [];
+    d.agents = d.agents.filter((a) => !a.spawned); d.agents.forEach((a) => { a.runs = 0; a.wins = 0; });
+  }
+  function state(ws) {
+    const d = D(ws);
+    return clone({ nodes: d.nodes, edges: d.edges, events: d.events.slice(-120), memory: d.memory,
+      agents: d.agents.map((a) => ({ ...a, score: a.runs ? Math.round(a.wins / a.runs * 100) / 100 : null })) });
+  }
+  function newWs(name) {
+    let id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ws", base = id, i = 2;
+    while (W[id]) id = `${base}-${i++}`; mkWs(id, name); return { id, name };
+  }
+  mkWs("default", "Cheque Digit Reader"); loadDemo("default");
+  return { list, state, addNode, addEdge, cluster, startTask, approve, reject, exportMarkdown, loadDemo, reset, newWs, D, nodeOf };
+})();
+
+/* ---- route table: the interface code below calls api() exactly as it did against the Python server ---- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function api(path, method = "GET", body = {}) {
+  const p = path.split("?")[0], ws = S.ws; let m, r;
+  if (p === "/api/workspaces" && method === "POST") { if (!(body.name || "").trim()) r = { error: "Give the workspace a name" }; else r = B.newWs(body.name.trim()); }
+  else if (p === "/api/nodes" && method === "POST") { if (!(body.title || "").trim()) r = { error: "Title is required" }; else r = { id: B.addNode(ws, body.type || "page", body.title.trim(), { url: body.url, content: body.content }) }; }
+  else if ((m = p.match(/^\/api\/nodes\/(\d+)$/))) {
+    const id = +m[1], d = B.D(ws);
+    if (method === "PATCH") { const n = B.nodeOf(ws, id); if (n) for (const f of ["title", "url", "content", "notes", "tags", "x", "y"]) if (f in body) n[f] = body[f]; r = { ok: true }; }
+    else { d.edges = d.edges.filter((e) => e.src !== id && e.dst !== id); d.nodes = d.nodes.filter((n) => n.id !== id); r = { ok: true }; }
+  }
+  else if (p === "/api/edges" && method === "POST") { r = body.src === body.dst ? { error: "Pick two different nodes" } : { id: B.addEdge(ws, body.src, body.dst, body.label || "") }; }
+  else if ((m = p.match(/^\/api\/edges\/(\d+)\/accept$/))) { const e = B.D(ws).edges.find((x) => x.id === +m[1]); if (e) e.status = "accepted"; r = { ok: true }; }
+  else if ((m = p.match(/^\/api\/edges\/(\d+)$/)) && method === "DELETE") { const d = B.D(ws); d.edges = d.edges.filter((x) => x.id !== +m[1]); r = { ok: true }; }
+  else if (p === "/api/cluster") r = B.cluster(ws);
+  else if (p === "/api/demo") r = B.loadDemo(ws);
+  else if (p === "/api/reset") { B.reset(ws); r = { ok: true }; }
+  else if (p === "/api/tasks") r = B.startTask(ws, body.source, body.params || {}, body.inject, body.auto);
+  else if ((m = p.match(/^\/api\/events\/(\d+)\/approve$/))) { await sleep(650); r = B.approve(ws, +m[1]); }
+  else if ((m = p.match(/^\/api\/events\/(\d+)\/reject$/))) r = B.reject(ws, +m[1], body.note || "");
+  else r = { error: "Unknown request" };
+  if (r.error) { toast(r.error); throw new Error(r.error); }
+  return r;
+}
+
+/* =====================================================================
+   Interface
+   ===================================================================== */
+const NODE_W = 200, NODE_H = 56;
+const STYLE = {
+  paper: ["#BFE9FB", "#111"], page: ["#C9F3D9", "#111"], dataset: ["#E4D6FB", "#111"], code: ["#FFE680", "#111"],
+  note: ["#FFFFFF", "#111"], topic: ["#F28C00", "#111"], experiment: ["#2b2b2b", "#fff"],
+  result: ["#22C55E", "#111"], failure: ["#FF8A8A", "#111"], fix: ["#FFD27A", "#111"],
+};
+const S = { ws: "default", d: { nodes: [], edges: [], events: [], memory: [], agents: [] }, sel: null, view: "graph", tab: "node", focus: null, q: "", pan: { x: 20, y: 20, k: 1 }, drag: null, fitted: false };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); }
+
+/* inline dialogs: the viewer blocks alert, confirm and prompt */
+function dialog({ title, body = "", input = null, ok = "OK", cancel = "Cancel", readonlyText = null, extra = null }) {
+  return new Promise((resolve) => {
+    const m = $("modal");
+    m.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h4>${esc(title)}</h4>${body ? `<div class="kv">${esc(body)}</div>` : ""}
+      ${input !== null ? `<input id="dlgIn" placeholder="${esc(input)}" aria-label="${esc(input)}">` : ""}
+      ${readonlyText !== null ? `<textarea id="dlgTx" readonly aria-label="${esc(title)}"></textarea>` : ""}
+      <div class="btns">${extra ? `<button id="dlgEx">${esc(extra)}</button>` : ""}${cancel ? `<button id="dlgNo">${esc(cancel)}</button>` : ""}<button id="dlgOk" class="primary">${esc(ok)}</button></div></div>`;
+    m.hidden = false;
+    if (readonlyText !== null) $("dlgTx").value = readonlyText;
+    const done = (v) => { m.hidden = true; m.innerHTML = ""; resolve(v); };
+    $("dlgOk").onclick = () => done(input !== null ? $("dlgIn").value : true);
+    if ($("dlgNo")) $("dlgNo").onclick = () => done(null);
+    if ($("dlgEx")) $("dlgEx").onclick = async () => {
+      const tx = $("dlgTx"); tx.select();
+      try { await navigator.clipboard.writeText(tx.value); toast("Copied to clipboard"); } catch (e) { toast("Press Ctrl+C to copy the selected text"); }
+    };
+    m.onclick = (e) => { if (e.target === m) done(null); };
+    if ($("dlgIn")) { $("dlgIn").focus(); $("dlgIn").onkeydown = (e) => { if (e.key === "Enter") $("dlgOk").click(); }; } else $("dlgOk").focus();
+  });
+}
+
+function load() { S.d = B.state(S.ws); if (S.sel && !S.d.nodes.find((n) => n.id === S.sel)) S.sel = null; render(); }
+const node = (id) => S.d.nodes.find((n) => n.id === id);
+
+function visibleSet() {
+  if (S.view !== "focus" || !S.focus) return null;
+  const seen = new Set([S.focus]); let frontier = [S.focus];
+  for (let hop = 0; hop < 3; hop++) {
+    const next = [];
+    for (const e of S.d.edges) for (const [a, b] of [[e.src, e.dst], [e.dst, e.src]]) if (frontier.includes(a) && !seen.has(b)) { seen.add(b); next.push(b); }
+    frontier = next;
+  }
+  return seen;
+}
+function matches(n) { return !S.q || [n.title, n.content, n.notes, n.tags, n.url].join(" ").toLowerCase().includes(S.q); }
+function render() {
+  $("views").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === S.view));
+  $("listView").hidden = S.view !== "list";
+  $("cv").style.display = S.view === "list" ? "none" : "block";
+  const fb = $("focusBar"); fb.hidden = S.view !== "focus";
+  if (S.view === "focus") {
+    const topics = S.d.nodes.filter((n) => n.type === "topic");
+    fb.innerHTML = topics.length ? `Focus on topic: <select id="focusSel" aria-label="Topic">${topics.map((t) => `<option value="${t.id}" ${t.id === S.focus ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select>` : "Run Auto-organize first to create topics.";
+    if (topics.length && !topics.find((t) => t.id === S.focus)) S.focus = topics[0].id;
+    const fs = $("focusSel"); if (fs) fs.onchange = () => { S.focus = +fs.value; render(); };
+  }
+  if (S.view === "list") renderList(); else renderCanvas();
+  renderPanel();
+  const pend = S.d.events.filter((e) => e.status === "pending").length;
+  $("pendBadge").hidden = !pend; $("pendBadge").textContent = pend;
+  if (!S.fitted && S.d.nodes.length && S.view !== "list") { fit(); S.fitted = true; }
+}
+const center = (n) => [n.x + NODE_W / 2, n.y + NODE_H / 2];
+function renderCanvas() {
+  const vis = visibleSet(), nodes = S.d.nodes.filter((n) => !vis || vis.has(n.id)), ids = new Set(nodes.map((n) => n.id));
+  let h = "";
+  for (const e of S.d.edges) {
+    if (!ids.has(e.src) || !ids.has(e.dst)) continue;
+    const a = node(e.src), b = node(e.dst), [ax, ay] = center(a), [bx, by] = center(b), mx = (ax + bx) / 2, my = (ay + by) / 2, dim = S.q && !(matches(a) || matches(b));
+    h += `<path class="edge ${e.status} ${e.kind === "agent" ? "agent" : ""} ${dim ? "dim" : ""}" d="M${ax},${ay} C${mx},${ay} ${mx},${by} ${bx},${by}"/>`;
+    if (e.label && e.status !== "suggested") h += `<text class="elabel" x="${mx}" y="${my - 4}" text-anchor="middle">${esc(e.label)}</text>`;
+    if (e.status === "suggested") h += `<g class="sugg" data-act="acc" data-id="${e.id}" transform="translate(${mx - 14},${my})"><title>Accept this suggested link</title><circle r="10"/><text text-anchor="middle" y="4">✓</text></g><g class="sugg" data-act="rej" data-id="${e.id}" transform="translate(${mx + 14},${my})"><title>Reject this suggested link</title><circle r="10"/><text text-anchor="middle" y="4" style="fill:#e11">✕</text></g>`;
+  }
+  for (const n of nodes) {
+    const [fill, tc] = STYLE[n.type] || ["#fff", "#111"], t = n.title.length > 27 ? n.title.slice(0, 26) + "…" : n.title, big = n.type === "topic";
+    h += `<g class="node ${n.id === S.sel ? "sel" : ""} ${S.q && !matches(n) ? "dim" : ""}" data-id="${n.id}" transform="translate(${n.x},${n.y})"><rect width="${NODE_W}" height="${NODE_H}" rx="${big ? 26 : 3}" fill="${fill}"/>
+      <text class="tag" x="10" y="17" style="fill:${tc}">${n.type.toUpperCase()}${n.tags ? " · " + esc(n.tags.split(",")[0]) : ""}</text>
+      <text class="ttl" x="10" y="38" style="fill:${tc}">${esc(t)}</text><title>${esc(n.title)}</title></g>`;
+  }
+  $("world").innerHTML = h; applyPan();
+}
+function applyPan() { $("world").setAttribute("transform", `translate(${S.pan.x},${S.pan.y}) scale(${S.pan.k})`); }
+function fit() {
+  const ns = S.d.nodes; if (!ns.length) return;
+  const svg = $("cv").getBoundingClientRect(); if (!svg.width) return;
+  const x0 = Math.min(...ns.map((n) => n.x)), y0 = Math.min(...ns.map((n) => n.y)), x1 = Math.max(...ns.map((n) => n.x + NODE_W)), y1 = Math.max(...ns.map((n) => n.y + NODE_H));
+  const k = Math.min(1.2, Math.max(0.25, Math.min(svg.width / (x1 - x0 + 80), svg.height / (y1 - y0 + 80))));
+  S.pan = { k, x: (svg.width - (x1 - x0) * k) / 2 - x0 * k, y: (svg.height - (y1 - y0) * k) / 2 - y0 * k }; applyPan();
+}
+function jumpTo(n) { const svg = $("cv").getBoundingClientRect(), k = Math.max(S.pan.k, 0.9); S.pan = { k, x: svg.width / 2 - (n.x + NODE_W / 2) * k, y: svg.height / 2 - (n.y + NODE_H / 2) * k }; S.sel = n.id; render(); }
+function renderList() {
+  $("listView").innerHTML = `<table><tr><th>Type</th><th>Title</th><th>Topic</th><th>Tags</th><th>Notes</th></tr>` + S.d.nodes.filter(matches).map((n) => {
+    const t = node(n.cluster); return `<tr class="row" data-id="${n.id}"><td>${n.type}</td><td><b>${esc(n.title)}</b>${n.url ? `<br><small>${esc(n.url)}</small>` : ""}</td><td>${t ? esc(t.title) : ""}</td><td>${esc(n.tags)}</td><td>${esc(n.notes)}</td></tr>`;
+  }).join("") + `</table>`;
+}
+
+function renderPanel() {
+  const ae = document.activeElement;
+  if (ae && $("panel").contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === S.tab));
+  $("panel").innerHTML = { node: panelNode, agents: panelAgents, memory: panelMemory, scores: panelScores }[S.tab]();
+}
+const sel = (id, opts, cur) => `<select id="${id}">${opts.map((o) => `<option value="${o}" ${String(o) === String(cur) ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+function taskForm(sourceId, p, title) {
+  p = p || {};
+  return `<div class="card"><b>${title}</b>
+    <div class="row2"><div><label for="tC">C (regularization)</label>${sel("tC", OPT_C, p.C ?? 1)}</div><div><label for="tT">Test size</label>${sel("tT", OPT_T, p.test_size ?? 0.25)}</div></div>
+    <div class="row2"><div><label for="tS">Random seed</label>${sel("tS", OPT_S, p.seed ?? 42)}</div><div><label for="tR">Reported accuracy (optional)</label><input id="tR" type="number" step="0.001" placeholder="e.g. 0.95" value="${p.reported ?? ""}"></div></div>
+    <label class="chk"><input type="checkbox" id="tI" ${p.inject === false ? "" : "checked"}> Inject the demo error (missing dependency)</label>
+    <label class="chk"><input type="checkbox" id="tA"> Auto-approve agent actions</label>
+    <button class="primary" style="margin-top:8px;width:100%" data-act="run" data-id="${sourceId}">Run reproduction</button></div>`;
+}
+function panelNode() {
+  const n = node(S.sel);
+  if (!n) return `<div class="empty">Click a node to see its details here.<br><br><b>Try this:</b><br>1. Press <b>Auto-organize into topics</b> in the Sources panel.<br>2. Click the paper <b>Handwritten digit recognition…</b> and press <b>Run reproduction</b>.<br>3. Open the <b>Agents</b> tab and approve each step.<br>4. Run it again with a different C and watch the memory being reused.</div>`;
+  const others = S.d.nodes.filter((o) => o.id !== n.id);
+  let h = `<span class="pill" style="background:${STYLE[n.type]?.[0]}">${n.type.toUpperCase()}</span><br>
+    <label>Title</label><input data-f="title" value="${esc(n.title)}" aria-label="Title">
+    <label>Link</label><input data-f="url" value="${esc(n.url)}" aria-label="Link">
+    <label>Description / content</label><textarea data-f="content" rows="${["failure", "result", "note", "fix"].includes(n.type) ? 7 : 4}" aria-label="Description">${esc(n.content)}</textarea>
+    <label>Your notes</label><textarea data-f="notes" rows="3" placeholder="Highlights, comments..." aria-label="Your notes">${esc(n.notes)}</textarea>
+    <label>Tags (comma separated)</label><input data-f="tags" value="${esc(n.tags)}" placeholder="important, baseline" aria-label="Tags">`;
+  if (n.type === "topic") h += `<button style="margin-top:8px" data-act="focus" data-id="${n.id}">Focus on this topic</button>`;
+  if (["paper", "page", "dataset", "code"].includes(n.type)) h += taskForm(n.id, { reported: "" }, "Reproduce an experiment from this source");
+  if (["result", "experiment"].includes(n.type) && n.meta.source) h += taskForm(n.meta.source, n.meta.params, "What if…? Change a setting and re-run");
+  h += `<div class="card"><b>Connect to another node</b><div class="row2"><select id="cTo" aria-label="Connect to">${others.map((o) => `<option value="${o.id}">${esc(o.title.slice(0, 40))}</option>`).join("")}</select><input id="cLabel" placeholder="label (optional)" aria-label="Link label"></div><button style="margin-top:6px" data-act="connect" data-id="${n.id}">Connect</button></div>
+    <button class="danger" data-act="del" data-id="${n.id}">Delete node</button>`;
+  return h;
+}
+function evCard(e) {
+  let h = `<div class="card ${e.status}"><span class="agent ${esc(e.agent)}">${esc(e.agent.toUpperCase())}</span><b>${esc(e.action.replace(/_/g, " "))}</b><span class="time">${new Date(e.ts * 1000).toLocaleTimeString()}</span><div class="kv" style="margin-top:5px">${esc(e.detail)}</div>`;
+  if (e.payload.code) h += `<details ${e.status === "pending" ? "open" : ""}><summary>Code that will run</summary><div class="mono">${esc(e.payload.code)}</div></details>`;
+  if (e.payload.stderr) h += `<details><summary>Error output</summary><div class="mono">${esc(e.payload.stderr)}</div></details>`;
+  if (e.status === "pending") h += `<input id="note${e.id}" placeholder="Optional note if you reject / redirect" style="margin-top:6px" aria-label="Reject note"><div class="row2"><button class="ok" data-act="approve" data-id="${e.id}">Approve</button><button class="no" data-act="reject" data-id="${e.id}">Reject</button></div>`;
+  return h + `</div>`;
+}
+function panelAgents() {
+  const evs = [...S.d.events].reverse(); if (!evs.length) return `<div class="empty">No agent activity yet. Run a reproduction from a paper.</div>`;
+  const pend = evs.filter((e) => e.status === "pending"), rest = evs.filter((e) => e.status !== "pending");
+  return (pend.length ? `<b>Waiting for you</b><br><br>` + pend.map(evCard).join("") + `<b>History</b><br><br>` : "") + rest.map(evCard).join("");
+}
+function panelMemory() {
+  if (!S.d.memory.length) return `<div class="empty">Research memory is empty. Every success, failure and fix is saved here and reused by the agents.</div>`;
+  const col = { failure: "#FF8A8A", fix: "#FFD27A", success: "#22C55E", redirect: "#ddd" };
+  return [...S.d.memory].reverse().map((m) => `<div class="card"><span class="pill" style="background:${col[m.kind] || "#fff"}">${m.kind.toUpperCase()}</span><b>#${m.id}</b><div class="kv" style="margin-top:5px">${esc(m.detail)}</div><div class="kv"><small>Reused by agents: <b>${m.hits}</b> time(s)</small></div>${m.node_id && node(m.node_id) ? `<button style="margin-top:6px" data-act="goto" data-id="${m.node_id}">Show node</button>` : ""}</div>`).join("");
+}
+function panelScores() {
+  return `<div class="kv" style="margin-bottom:10px">Score = results that worked ÷ runs. An agent with 3+ runs and a score under 0.5 is marked <b>on probation</b>. Specialists are created by the Controller when a new kind of failure appears.</div>` +
+    S.d.agents.map((a) => { const sc = a.score, pct = sc == null ? 0 : Math.round(sc * 100);
+      return `<div class="card"><b>${esc(a.name)}</b> ${a.spawned ? `<span class="pill" style="background:#E4D6FB">SPECIALIST</span>` : ""}${a.runs >= 3 && sc < 0.5 ? `<span class="pill" style="background:#FF8A8A">ON PROBATION</span>` : ""}<div class="kv">${esc(a.role)}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="kv"><small>${a.runs} run(s), ${a.wins} worked, score ${sc == null ? "n/a" : sc}</small></div></div>`; }).join("");
+}
+
+document.addEventListener("click", async (ev) => {
+  const el = ev.target.closest("[data-act]"); if (!el) return;
+  const id = +el.dataset.id, act = el.dataset.act;
+  try {
+    if (act === "acc") await api(`/api/edges/${id}/accept`, "POST");
+    else if (act === "rej") await api(`/api/edges/${id}`, "DELETE");
+    else if (act === "focus") { S.focus = id; S.view = "focus"; }
+    else if (act === "goto") { jumpTo(node(id)); S.tab = "node"; }
+    else if (act === "del") { if (await dialog({ title: "Delete this node?", body: "Its links are removed too.", ok: "Delete" })) { await api(`/api/nodes/${id}`, "DELETE"); S.sel = null; } else return; }
+    else if (act === "connect") { await api("/api/edges", "POST", { src: id, dst: +$("cTo").value, label: $("cLabel").value }); toast("Connected"); }
+    else if (act === "approve") { toast("Running in the sandbox…"); el.disabled = true; await api(`/api/events/${id}/approve`, "POST"); S.fitted = false; }
+    else if (act === "reject") { await api(`/api/events/${id}/reject`, "POST", { note: ($(`note${id}`) || {}).value || "" }); toast("Action rejected"); }
+    else if (act === "run") {
+      await api("/api/tasks", "POST", { source: id, inject: $("tI").checked, auto: $("tA").checked, params: { C: $("tC").value, test_size: $("tT").value, seed: $("tS").value, reported: $("tR").value } });
+      S.tab = "agents"; S.fitted = false; toast("Agents started. Check the Agents tab.");
+    }
+  } catch (e) { load(); return; }
+  load();
+});
+document.addEventListener("change", async (ev) => {
+  const f = ev.target.dataset && ev.target.dataset.f; if (!f || !S.sel) return;
+  await api(`/api/nodes/${S.sel}`, "PATCH", { [f]: ev.target.value }); load();
+});
+$("tabs").onclick = (e) => { const t = e.target.closest("button"); if (t) { S.tab = t.dataset.t; renderPanel(); } };
+$("views").onclick = (e) => { const t = e.target.closest("button"); if (t) { S.view = t.dataset.v; render(); } };
+$("listView").onclick = (e) => { const r = e.target.closest("tr.row"); if (r) { S.sel = +r.dataset.id; S.tab = "node"; renderPanel(); } };
+$("search").oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); render(); };
+$("search").onkeydown = (e) => { if (e.key === "Enter") { const m = S.d.nodes.find(matches); if (m && S.q) { S.view = "graph"; jumpTo(m); S.tab = "node"; } } };
+
+const cv = $("cv");
+cv.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("[data-act]")) return;
+  const g = e.target.closest(".node"); cv.setPointerCapture(e.pointerId);
+  if (g) { const n = node(+g.dataset.id); S.drag = { type: "node", n, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false }; }
+  else { S.drag = { type: "pan", sx: e.clientX, sy: e.clientY, ox: S.pan.x, oy: S.pan.y }; cv.classList.add("panning"); }
+});
+cv.addEventListener("pointermove", (e) => {
+  const d = S.drag; if (!d) return; const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+  if (d.type === "pan") { S.pan.x = d.ox + dx; S.pan.y = d.oy + dy; applyPan(); return; }
+  if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
+  if (d.moved) { d.n.x = d.ox + dx / S.pan.k; d.n.y = d.oy + dy / S.pan.k; renderCanvas(); }
+});
+cv.addEventListener("pointerup", async () => {
+  const d = S.drag; S.drag = null; cv.classList.remove("panning"); if (!d || d.type !== "node") return;
+  if (d.moved) await api(`/api/nodes/${d.n.id}`, "PATCH", { x: d.n.x, y: d.n.y }); else { S.sel = d.n.id; S.tab = "node"; render(); }
+});
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k0 = S.pan.k, k1 = Math.min(2.5, Math.max(0.2, k0 * (e.deltaY < 0 ? 1.12 : 0.89)));
+  S.pan.x = mx - ((mx - S.pan.x) / k0) * k1; S.pan.y = my - ((my - S.pan.y) / k0) * k1; S.pan.k = k1; applyPan();
+}, { passive: false });
+const fitBtn = document.createElement("button"); fitBtn.textContent = "Fit"; fitBtn.style.cssText = "position:absolute;top:10px;right:10px;z-index:2"; fitBtn.onclick = fit; $("stage").appendChild(fitBtn);
+
+function loadWorkspaces() { $("wsSelect").innerHTML = B.list.map((w) => `<option value="${w.id}" ${w.id === S.ws ? "selected" : ""}>${esc(w.name)}</option>`).join(""); }
+$("wsSelect").onchange = (e) => { S.ws = e.target.value; S.fitted = false; S.sel = null; S.focus = null; load(); };
+$("btnNewWs").onclick = async () => {
+  const name = await dialog({ title: "New workspace", input: "Workspace name", ok: "Create" }); if (!name || !name.trim()) return;
+  const w = await api("/api/workspaces", "POST", { name }); S.ws = w.id; S.fitted = false; S.sel = null; loadWorkspaces(); load();
+};
+$("btnAdd").onclick = async () => {
+  const title = $("nTitle").value.trim(); if (!title) { toast("Please type a title"); return; }
+  await api("/api/nodes", "POST", { type: $("nType").value, title, url: $("nUrl").value, content: $("nContent").value });
+  ["nTitle", "nUrl", "nContent"].forEach((i) => ($(i).value = "")); toast("Node added"); S.fitted = false; load();
+};
+$("btnCluster").onclick = async () => { try { const r = await api("/api/cluster", "POST"); toast(`Created ${r.topics.length} topics. Review the dashed links.`); S.fitted = false; load(); } catch (e) {} };
+$("btnDemo").onclick = async () => { try { await api("/api/demo", "POST"); S.fitted = false; load(); toast("Demo sources loaded"); } catch (e) {} };
+$("btnReset").onclick = async () => { if (await dialog({ title: "Reset this workspace?", body: "Everything in this workspace is deleted.", ok: "Reset" })) { await api("/api/reset", "POST"); S.sel = null; S.fitted = false; load(); } };
+$("btnExport").onclick = () => dialog({ title: "Export (Markdown)", readonlyText: B.exportMarkdown(S.ws), ok: "Close", cancel: null, extra: "Copy" });
+$("legend").innerHTML = Object.entries(STYLE).map(([k, v]) => `<div><i style="background:${v[0]}"></i>${k}</div>`).join("");
+
+const mq = window.matchMedia("(max-width: 760px)");
+function syncLeft() { $("leftDet").open = !mq.matches; }
+try { mq.addEventListener("change", syncLeft); } catch (e) { mq.addListener(syncLeft); }
+syncLeft();
+loadWorkspaces(); load();
+window.addEventListener("resize", () => { if (!S.drag) { S.fitted = false; render(); } });
+</script>
+</body>
+</html>
